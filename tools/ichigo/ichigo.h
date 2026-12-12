@@ -474,6 +474,9 @@ int pushInstrMovReg(struct InstrGen *state, uint16_t instr, int destReg, int src
 
 void printInstrs(struct InstrGen *state);
 
+/* Final peephole optimizations */
+int optimizeInstrs(struct InstrGen *ig);
+
 int outputFile(struct InstrGen *ig);
 
 /*

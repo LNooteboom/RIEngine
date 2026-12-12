@@ -116,10 +116,8 @@ int main(int argc, char **argv) {
 	const char *inFileName;
 	const char *outFileName;
 	if (argc != 3) {
-		//printf("Usage: %s <input file> <output file>", argv[0]);
-		//return -1;
-		inFileName = "test2.i";
-		outFileName = "test2.ich";
+		printf("Usage: %s <input file> <output file>", argv[0]);
+		return -1;
 	} else {
 		inFileName = argv[1];
 		outFileName = argv[2];
@@ -158,6 +156,10 @@ int main(int argc, char **argv) {
 
 	struct InstrGen *ig;
 	err = semVal(rootNode, &ig);
+	if (err)
+		return err;
+
+	err = optimizeInstrs(ig);
 	if (err)
 		return err;
 

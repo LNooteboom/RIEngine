@@ -249,6 +249,53 @@ int pushInstrMovReg(struct InstrGen *state, uint16_t instr, int destReg, int src
 	return pushInstr(state, &ins);
 }
 
+static void removeInstr(struct Fn *fn, int idx) {
+	int instrLen = fn->instrs[idx].byteLen;
+	for (int i = idx; i < fn->nInstrs - 1; i++) {
+		fn->instrs[i] = fn->instrs[i + 1];
+		fn->instrs[i].byteOffset -= instrLen;
+	}
+	fn->nInstrs -= 1;
+	
+	/* Fix label offsets */
+	for (int i = 0; i < fn->nLabels; i++) {
+		struct Label *l = &fn->labels[i];
+		if (l->offset > idx) {
+			l->offset -= 1;
+			l->byteOffset -= instrLen;
+		}
+		assert(l->offset < fn->nInstrs);
+	}
+}
+
+static int optimizeFn(struct Fn *fn) {
+	/* Remove useless (instr + 1) jumps */
+	for (int i = 0; i < fn->nInstrs; i++) {
+		struct Instr *ins = &fn->instrs[i];
+		if (!(ins->type == INSTR_JMP || ins->type == INSTR_JZ || ins->type == INSTR_JNZ))
+			continue;
+
+		assert(ins->nArgs <= 4); /* Otherwise toArg will overflow */
+		struct InstrArg *toArg = &ins->args[ins->nArgs - 1];
+		assert(toArg->val.type == VT_LBL_IDX);
+		assert(toArg->val.i < fn->nLabels);
+		if (fn->labels[toArg->val.i].offset == i + 1) {
+			removeInstr(fn, i);
+		}
+	}
+	return 0;
+}
+
+int optimizeInstrs(struct InstrGen *ig) {
+	int err;
+	for (int i = 0; i < ig->nFns; i++) {
+		err = optimizeFn(&ig->fns[i]);
+		if (err)
+			return err;
+	}
+	return 0;
+}
+
 static const char *instrText[] = {
 	[INSTR_NOP - INSTR_BASE] = "NOP",
 	[INSTR_MOVI - INSTR_BASE] = "MOVI",
