@@ -392,11 +392,11 @@ static int passTd1(struct ASTNode *node) {
 		node->val.type = ref->val.type;
 	} else if (node->type == STMT_RETURN) {
 		/* Set vt to parent function's vt */
-		struct ASTNode *parent;
-		for (parent = node->parent; parent && parent->type != DECL_FN_IMPL; parent = parent->parent) {
+		struct ASTNode *parent = node->parent;
+		while (parent && parent->type != DECL_FN_IMPL && parent->type != EXPR_INLINE_FN)
+			parent = parent->parent;
 
-		}
-		assert(parent && parent->type == DECL_FN_IMPL);
+		assert(parent && (parent->type == DECL_FN_IMPL || parent->type == EXPR_INLINE_FN));
 		node->val.type = parent->val.type;
 	}
 
@@ -1124,7 +1124,16 @@ static int genExprInlineFn(struct InstrGen *ig, struct ASTNode *node, int destRe
 
 		memcpy(&node->list[i]->val, &arg.val, sizeof(arg.val)); /* Put it in val */
 	}
+
+	err = pushLabel(ig, "inline_fn_end", &node->reg);
+	if (err)
+		return err;
+
 	err = genStmt(ig, node->a, destReg, tmpReg + nRegs + 1, -1, -1); /* Generating statements inside expressions. Yaaaay! */
+	if (err)
+		return err;
+
+	err = setLabelOffset(ig, node->reg);
 	if (err)
 		return err;
 
@@ -2059,38 +2068,20 @@ static int genStmt(struct InstrGen *ig, struct ASTNode *node, int destReg, int t
 	case STMT_RETURN:
 	{
 		struct ASTNode *parentFn = node->parent;
-		while (parentFn->type != DECL_FN_IMPL)
+		while (parentFn->type != DECL_FN_IMPL && parentFn->type != EXPR_INLINE_FN)
 			parentFn = parentFn->parent;
 		enum ValType retType = parentFn->val.type;
 
-		struct Instr instr = { 0 };
 		if (retType != VT_VOID) {
 			if (!node->a) {
 				logErrorAtLine(node->fp, "Return value needed");
 				return ERR_RETURN_VAL;
 			}
-			/*instr.type = vtToMovInstr(retType);
-			arg.val.type = VT_REG;
-			arg.val.i = -1;
-			err = addInstrArg(&instr, &arg);
-			if (err)
-				return err;
 
-			arg.val.type = retType;
-			err = genExprAsArg(ig, node->a, &arg, locals, locals + 1);
-			if (err)
-				return err;
-			err = addInstrArg(&instr, &arg);
-			if (err)
-				return err;
-
-			err = pushInstr(ig, &instr);
-			if (err)
-				return err;
-			memset(&instr, 0, sizeof(instr));*/
 			err = genExprAsReg(ig, node->a, destReg, locals);
 			if (err)
 				return err;
+
 		} else {
 			if (node->a) {
 				logErrorAtLine(node->fp, "Cannot return a value from a void function");
@@ -2098,10 +2089,18 @@ static int genStmt(struct InstrGen *ig, struct ASTNode *node, int destReg, int t
 			}
 		}
 		
-		instr.type = INSTR_RET;
-		err = pushInstr(ig, &instr);
-		if (err)
-			return err;
+		if (parentFn->type == EXPR_INLINE_FN) {
+			err = pushInstrJmp(ig, INSTR_JMP, parentFn->reg, NULL);
+			if (err)
+				return err;
+		} else {
+			struct Instr instr = { 0 };
+			instr.type = INSTR_RET;
+			err = pushInstr(ig, &instr);
+			if (err)
+				return err;
+		}
+		
 		break;
 	}
 	case STMT_BREAK:

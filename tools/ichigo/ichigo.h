@@ -376,7 +376,7 @@ struct ASTNode {
 
 	/* Stuff used in semval */
 	struct ASTNode *identRef; /* if type == EXPR_IDENT, points to the declaration of the referenced func/var, points to parent switch in case/default lbls */
-	int reg; /* for DECL_VAR, describes which reg this local is in. for switch lbl, label idx */
+	int reg; /* for DECL_VAR, describes which reg this local is in. for switch lbl or inline fn, label idx */
 };
 
 struct ASTNode *allocNode(void);

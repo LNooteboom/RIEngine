@@ -118,8 +118,8 @@ int main(int argc, char **argv) {
 	if (argc != 3) {
 		//printf("Usage: %s <input file> <output file>", argv[0]);
 		//return -1;
-		inFileName = "dat\\dvm\\ascii.i";
-		outFileName = "dat\\dvm\\ascii.ich";
+		inFileName = "test2.i";
+		outFileName = "test2.ich";
 	} else {
 		inFileName = argv[1];
 		outFileName = argv[2];
