@@ -251,6 +251,10 @@ int pushInstrMovReg(struct InstrGen *state, uint16_t instr, int destReg, int src
 
 static void removeInstr(struct Fn *fn, int idx) {
 	int instrLen = fn->instrs[idx].byteLen;
+	if (fn->instrs[idx].args2) {
+		free(fn->instrs[idx].args2);
+	}
+
 	for (int i = idx; i < fn->nInstrs - 1; i++) {
 		fn->instrs[i] = fn->instrs[i + 1];
 		fn->instrs[i].byteOffset -= instrLen;
