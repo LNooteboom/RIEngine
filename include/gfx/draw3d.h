@@ -58,9 +58,9 @@ struct Light {
 	Vec dir;
 	float r, g, b;
 	float ambient, diffuse, specular;
-	float range;
+	float range, spotAngle;
 	enum LightTypes type;
-	enum InterpModes interp;
+	enum InterpModes interp, spotInterp;
 };
 
 int loadModelFile(const char *name);

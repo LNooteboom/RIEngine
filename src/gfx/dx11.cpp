@@ -65,8 +65,8 @@ struct StdConstantPSLight {
 	float dir[4];
 	float color[4];
 	float intensity[4];
-	int type, interp;
-	int unused[2];
+	int type, interp, spotInterp;
+	int unused;
 };
 struct StdConstantPSScene {
 	StdConstantPSLight lights[DRAW_MAX_LIGHT];
@@ -278,6 +278,7 @@ static void copyLight(struct DrawPass *pass, StdConstantPSLight *dest, Light *l)
 		dest->dir[1] = v.y;
 		dest->dir[2] = v.z;
 	}
+	dest->dir[3] = l->spotAngle;
 
 	dest->color[0] = l->r;
 	dest->color[1] = l->g;
@@ -288,6 +289,7 @@ static void copyLight(struct DrawPass *pass, StdConstantPSLight *dest, Light *l)
 	dest->intensity[3] = l->range;
 	dest->type = l->type;
 	dest->interp = l->interp;
+	dest->spotInterp = l->spotInterp;
 }
 
 static void noLight(StdConstantPSLight *dest) {

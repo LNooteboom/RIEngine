@@ -10,7 +10,7 @@ struct ps_in
 struct ps_light
 {
     float3 pos;
-    float3 dir;
+    float4 dir;
     float4 color;
     float ambient;
     float diffuse;
@@ -18,8 +18,8 @@ struct ps_light
     float range;
     int type;
     int interp;
-    int unused1;
-    int unused2;
+    int spotInterp;
+    int unused;
 };
 struct ps_texture
 {
@@ -71,6 +71,8 @@ float interpFac(float v, int type)
         return v2 * v2;
     if (type == 7)
         return 3.0f * v2 - 2.0f * v2 * v;
+    if (type == 14)
+        return step(0.9, v);
 
     return 0;
 }
@@ -78,7 +80,7 @@ float interpFac(float v, int type)
 float3 calc_light(ps_light light, float3 normal, float3 viewPos)
 {
     if (light.type == 1) {
-        float diff = light.diffuse * max(0, dot(normal, normalize(-light.dir)));
+        float diff = light.diffuse * max(0, dot(normal, normalize(-light.dir.xyz)));
         return (light.ambient + diff) * light.color.xyz;
     } else if (light.type == 2)
     {
@@ -86,6 +88,20 @@ float3 calc_light(ps_light light, float3 normal, float3 viewPos)
         if (distance < light.range) {
             float diff = light.diffuse * max(0, dot(normal, normalize(light.pos - viewPos)));
             float attn = 1.0f - interpFac(distance / light.range, light.interp);
+            return light.color.xyz * ((light.ambient + diff) * attn);
+        }
+        return float3(0, 0, 0);
+    } else if (light.type == 3)
+    {
+        float distance = length(light.pos - viewPos);
+        if (distance < light.range) {
+            float3 lightDir = normalize(light.pos - viewPos);
+            float diff = light.diffuse * max(0, dot(normal, lightDir));
+            float attn = 1.0f - interpFac(distance / light.range, light.interp);
+
+            float ang = dot(lightDir, -light.dir.xyz);
+            attn *= 1.0f - interpFac(1.0f - saturate((ang - light.dir.w) / (1.0f - light.dir.w)), light.spotInterp);
+
             return light.color.xyz * ((light.ambient + diff) * attn);
         }
         return float3(0, 0, 0);
