@@ -7,21 +7,17 @@
 extern "C" {
 #endif
 
-enum LightStrength {
-	LIGHT_MINI,
-	LIGHT_TINY,
-	LIGHT_SMALL,
-	LIGHT_MEDIUM,
-	LIGHT_LARGE,
-	LIGHT_HUGE,
-
-	LIGHT_N
-};
-
 #define MODEL_FILE_VCOL		1
 #define MODEL_FILE_ANIM		2
 #define MODEL_FILE_SIG		"MES0"
 #define MODEL_NAME_LEN		64
+
+enum LightTypes {
+	LIGHT_OFF,
+	LIGHT_DIRECTIONAL,
+	LIGHT_POINT,
+	LIGHT_SPOT
+};
 
 struct ModelFileHeader {
 	char sig[4];
@@ -58,15 +54,13 @@ struct Model {
 };
 
 struct Light {
-	float x, y, z;
-	float ambientR, ambientG, ambientB;
-	float diffuseR, diffuseG, diffuseB;
-	float specularR, specularG, specularB;
-
-	/* For point lights only */
-	float constant;
-	float linear;
-	float quadratic;
+	Vec pos;
+	Vec dir;
+	float r, g, b;
+	float ambient, diffuse, specular;
+	float range;
+	enum LightTypes type;
+	enum InterpModes interp;
 };
 
 int loadModelFile(const char *name);
@@ -79,7 +73,6 @@ void drawSetSkybox(const char *texture);
  * Lights
  */
 void clearLight(struct Light *l);
-void setLight(struct Light *l, float x, float y, float z, uint32_t color, float ambient, float diffuse, float specular, enum LightStrength strength);
 
 /* Draw a Model */
 void drawModel3D(struct Model *m);

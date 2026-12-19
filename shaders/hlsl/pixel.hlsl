@@ -10,14 +10,16 @@ struct ps_in
 struct ps_light
 {
     float3 pos;
-    float3 ambient;
-    float3 diffuse;
-    float3 specular;
-    float unused1;
-    float constant;
-	float lin;
-	float quadratic;
-    float unused2;
+    float3 dir;
+    float4 color;
+    float ambient;
+    float diffuse;
+    float specular;
+    float range;
+    int type;
+    int interp;
+    int unused1;
+    int unused2;
 };
 struct ps_texture
 {
@@ -25,7 +27,7 @@ struct ps_texture
     float2 scale;
 };
 
-#define N_POINTLIGHTS 8
+#define N_LIGHTS 16
 #define N_TEXTURES 8
 
 cbuffer ps_constants : register(b0)
@@ -39,8 +41,7 @@ cbuffer ps_constants : register(b0)
 
 cbuffer ps_light_constants : register(b1)
 {
-    ps_light dir_light;
-    ps_light point_lights[N_POINTLIGHTS];
+    ps_light lights[N_LIGHTS];
     float fog_min;
     float fog_max;
     float unused1;
@@ -57,40 +58,51 @@ float4 std2d_main(ps_in input) : SV_TARGET
 	return base_texture.Sample(my_sampler, input.uv) * input.color;
 }
 
-
-float3 calc_dir_light(ps_light light, float3 normal)
+float interpFac(float v, int type)
 {
-    float diffuseStrength = max(0, dot(normal, normalize(light.pos)));
-    float3 diffuse = light.diffuse * diffuseStrength;
-    return light.ambient + diffuse;
+    float v2 = v * v;
+    if (type == 0)
+        return v;
+    if (type == 1)
+        return v2;
+    if (type == 2)
+        return v2 * v;
+    if (type == 3)
+        return v2 * v2;
+    if (type == 7)
+        return 3.0f * v2 - 2.0f * v2 * v;
+
+    return 0;
 }
 
-float3 calc_point_light(ps_light light, float3 normal, float3 viewPos)
+float3 calc_light(ps_light light, float3 normal, float3 viewPos)
 {
-    if (light.constant > 0.1)
+    if (light.type == 1) {
+        float diff = light.diffuse * max(0, dot(normal, normalize(-light.dir)));
+        return (light.ambient + diff) * light.color.xyz;
+    } else if (light.type == 2)
     {
-        float3 light_dir = normalize(light.pos - viewPos);
-        float3 color = light.ambient;
-        color += light.diffuse * max(0, dot(normal, light_dir));
-
         float distance = length(light.pos - viewPos);
-        float attn = 1.0 / (light.constant + light.lin * distance + light.quadratic * distance * distance);
-        return color * attn;
-    }
-    else
-    {
+        if (distance < light.range) {
+            float diff = light.diffuse * max(0, dot(normal, normalize(light.pos - viewPos)));
+            float attn = 1.0f - interpFac(distance / light.range, light.interp);
+            return light.color.xyz * ((light.ambient + diff) * attn);
+        }
         return float3(0, 0, 0);
     }
+    return float3(0, 0, 0);
 }
 
 float3 calc_lights(float3 normal, float3 viewPos)
 {
     float3 norm = normalize(normal);
-    float3 color = calc_dir_light(dir_light, normal);
+    float3 color = float3(0, 0, 0);
     
-    for (int i = 0; i < N_POINTLIGHTS; i++)
+    for (int i = 0; i < N_LIGHTS; i++)
     {
-        color += calc_point_light(point_lights[i], normal, viewPos);
+        if (lights[i].type > 0) {
+            color += calc_light(lights[i], normal, viewPos);
+        }
     }
     return color;
 }

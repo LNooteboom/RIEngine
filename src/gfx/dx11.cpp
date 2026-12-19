@@ -62,17 +62,14 @@ struct StdConstantPSTex {
 };
 struct StdConstantPSLight {
 	float pos[4];
-	float ambient[4];
-	float diffuse[4];
-	float specular[4];
-	float constant;
-	float linear;
-	float quadratic;
-	int unused[1];
+	float dir[4];
+	float color[4];
+	float intensity[4];
+	int type, interp;
+	int unused[2];
 };
 struct StdConstantPSScene {
-	StdConstantPSLight dirLight;
-	StdConstantPSLight pointLights[8];
+	StdConstantPSLight lights[DRAW_MAX_LIGHT];
 	float fogMin, fogMax;
 	int unused[2];
 	float fogColor[4];
@@ -266,35 +263,31 @@ static void doGamma(float *r, float *g, float *b) {
 	*b = 0.75f * (*b * *b) + 0.25f * *b * (*b * *b);
 }
 
-static void copyLight(struct DrawPass *pass, StdConstantPSLight *dest, Light *l, bool point) {
-	if (point) {
-		Vec4 v = Mat{ pass->viewMatrix->m } * Vec4{ l->x, l->y, l->z, 1 };
-		dest->pos[0] = v.x;
-		dest->pos[1] = v.y;
-		dest->pos[2] = v.z;
-	} else {
+static void copyLight(struct DrawPass *pass, StdConstantPSLight *dest, Light *l) {
+	Vec4 v = Mat{ pass->viewMatrix->m } * Vec4{ l->pos, 1 };
+	dest->pos[0] = v.x;
+	dest->pos[1] = v.y;
+	dest->pos[2] = v.z;
+	if (l->type != LIGHT_POINT) {
 		Mat m = Mat{ pass->viewMatrix->m };
 		m.inverse3();
 		m = m.transposed();
-		Vec4 v = m * Vec4{ l->x, l->y, l->z, 0 };
+		Vec4 v = m * Vec4{ l->dir, 0 };
 
-		dest->pos[0] = v.x;
-		dest->pos[1] = v.y;
-		dest->pos[2] = v.z;
+		dest->dir[0] = v.x;
+		dest->dir[1] = v.y;
+		dest->dir[2] = v.z;
 	}
 
-	dest->ambient[0] = l->ambientR;
-	dest->ambient[1] = l->ambientG;
-	dest->ambient[2] = l->ambientB;
-	dest->diffuse[0] = l->diffuseR;
-	dest->diffuse[1] = l->diffuseG;
-	dest->diffuse[2] = l->diffuseB;
-	dest->specular[0] = l->specularR;
-	dest->specular[1] = l->specularG;
-	dest->specular[2] = l->specularB;
-	dest->constant = l->constant;
-	dest->linear = l->linear;
-	dest->quadratic = l->quadratic;
+	dest->color[0] = l->r;
+	dest->color[1] = l->g;
+	dest->color[2] = l->b;
+	dest->intensity[0] = l->ambient;
+	dest->intensity[1] = l->diffuse;
+	dest->intensity[2] = l->specular;
+	dest->intensity[3] = l->range;
+	dest->type = l->type;
+	dest->interp = l->interp;
 }
 
 static void noLight(StdConstantPSLight *dest) {
@@ -306,19 +299,15 @@ void drawSetSceneConstrants(void) {
 	D3D11_MAPPED_SUBRESOURCE mappedBuffer;
 	deviceContext->Map(stdConstantPSSceneBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedBuffer);
 	StdConstantPSScene *scene = static_cast<StdConstantPSScene *>(mappedBuffer.pData);
-	if (pass->dirLight) {
-		copyLight(pass, &scene->dirLight, pass->dirLight, false);
-	} else {
-		noLight(&scene->dirLight);
-	}
 
-	for (int i = 0; i < DRAW_MAX_POINTLIGHTS; i++) {
-		if (pass->pointLights) {
-			copyLight(pass, &scene->pointLights[i], &pass->pointLights[i], true);
+	for (int i = 0; i < DRAW_MAX_LIGHT; i++) {
+		if (pass->lights && i < pass->nLights && pass->lights[i].type != LIGHT_OFF) {
+			copyLight(pass, &scene->lights[i], &pass->lights[i]);
 		} else {
-			noLight(&scene->pointLights[i]);
+			noLight(&scene->lights[i]);
 		}
 	}
+
 	float fog[3] = {
 		((pass->fogColor >> 16) & 0xFF) / 255.0f,
 		((pass->fogColor >> 8) & 0xFF) / 255.0f,

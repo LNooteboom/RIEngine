@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 #define DRAW_MAX_TEX 8
-#define DRAW_MAX_POINTLIGHTS 8
+#define DRAW_MAX_LIGHT 16
 
 enum BlendMode {
 	BLEND_ALPHA,
@@ -164,8 +164,8 @@ struct DrawPass {
 	int viewportX, viewportY;
 	int viewportW, viewportH;
 
-	struct Light *dirLight;
-	struct Light *pointLights;
+	int nLights;
+	struct Light *lights;
 
 	uint32_t fogColor;
 	float fogMin, fogMax;
